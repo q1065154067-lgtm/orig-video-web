@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全能电商 &amp; 短视频 6 合 1 聚合工具箱</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310b981'/%3E%3Crect x='13' y='13' width='16' height='16' rx='4' fill='%23ffffff'/%3E%3Crect x='35' y='13' width='16' height='16' rx='4' fill='%23ffffff' opacity='.75'/%3E%3Crect x='13' y='35' width='16' height='16' rx='4' fill='%23ffffff' opacity='.75'/%3E%3Crect x='35' y='35' width='16' height='16' rx='4' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --primary-soft: #ecfdf5;
+      --border: #e5e7eb;
+      --danger: #ef4444;
+      --sidebar-w: 220px;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* ---------- 布局 ---------- */
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      padding: 22px 14px;
+      display: flex;
+      flex-direction: column;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand svg { flex-shrink: 0; }
+    .brand-text b {
+      display: block;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand-text span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 12px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: #374151;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+      white-space: nowrap;
+    }
+    .nav-btn svg { flex-shrink: 0; opacity: .7; }
+    .nav-btn:hover { background: #f3f4f6; }
+    .nav-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+    .nav-btn.active svg { opacity: 1; }
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 12px 8px 0;
+      font-size: 11px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      min-width: 0;
+      padding: 32px clamp(16px, 4vw, 48px) 72px;
+    }
+    .page-head { margin-bottom: 24px; }
+    .page-head h1 {
+      margin: 0 0 6px;
+      font-size: clamp(20px, 3vw, 27px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .page-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* ---------- 面板 ---------- */
+    .panel { display: none; }
+    .panel:not([hidden]) { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: clamp(16px, 3vw, 24px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      margin: 0 0 4px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .card .desc {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 22px 0 10px;
+    }
+
+    /* ---------- 表单控件 ---------- */
+    textarea, input[type="text"], input[type="number"], input[type="url"], select {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    textarea { min-height: 120px; resize: vertical; line-height: 1.6; }
+    textarea:focus, input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(16,185,129,.12);
+    }
+    label.field {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 6px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      align-items: center;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background .15s, opacity .15s, transform .05s;
+    }
+    button:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-ghost {
+      background: #f3f4f6;
+      color: #374151;
+    }
+    .btn-ghost:hover { background: #e5e7eb; }
+
+    /* ---------- 状态 / 结果 ---------- */
+    .status {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+      display: none;
+    }
+    .status.show { display: block; }
+    .status.err { color: var(--danger); }
+    .status.ok { color: var(--primary-dark); }
+    .spinner {
+      display: none;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #d1d5db;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      vertical-align: -2px;
+      margin-right: 8px;
+    }
+    .status.loading .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .results { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .cover {
+      width: 96px; height: 128px; object-fit: cover;
+      border-radius: 10px; background: #f3f4f6; flex-shrink: 0;
+    }
+    .info { flex: 1; min-width: 0; }
+    .info h3 { margin: 0 0 6px; font-size: 15px; word-break: break-word; }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .pill {
+      font-size: 12px; padding: 2px 8px; border-radius: 6px;
+      background: #f3f4f6; color: #374151;
+    }
+    .pill.ok { background: var(--primary-soft); color: #047857; font-weight: 600; }
+    .dl-btn, .btn-copy, .live-btn {
+      display: inline-block; text-decoration: none; padding: 9px 16px;
+      border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .dl-btn { background: var(--primary); color: #fff; }
+    .dl-btn:hover { background: var(--primary-dark); }
+    .btn-copy { background: #f3f4f6; color: #374151; border: none; margin-left: 8px; }
+    .btn-copy:hover { background: #e5e7eb; }
+    .live-row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .live-btn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .err { color: var(--danger); font-size: 14px; }
+    .img-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 10px; margin-top: 10px;
+    }
+    .img-card {
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+      text-align: center; background: #fafafa;
+    }
+    .img-card img { width: 100%; height: 110px; object-fit: cover; display: block; }
+    .img-card a {
+      display: block; padding: 5px; font-size: 12px;
+      color: #047857; text-decoration: none; font-weight: 600;
+    }
+    .history { margin-top: 26px; font-size: 13px; color: var(--muted); }
+    .history:empty { display: none; }
+    .history-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .history-item {
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 12px; display: flex; justify-content: space-between;
+      align-items: center; gap: 10px; cursor: pointer;
+    }
+    .history-item:hover { border-color: var(--primary); }
+    .history-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+
+    /* ---------- 脚本检测 ---------- */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .stat-box {
+      background: var(--primary-soft); border: 1px solid #a7f3d0;
+      border-radius: 12px; padding: 14px; text-align: center;
+    }
+    .stat-box .num { font-size: 24px; font-weight: 800; color: var(--primary-dark); line-height: 1.2; }
+    .stat-box .lbl { font-size: 12px; color: #047857; margin-top: 4px; }
+    .highlight {
+      background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px;
+      padding: 14px; font-size: 14px; min-height: 48px; line-height: 1.8;
+    }
+    .highlight mark { background: #fecaca; color: #991b1b; padding: 1px 3px; border-radius: 4px; }
+    .word-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .word-tag {
+      background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;
+      border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer;
+    }
+    .word-tag:hover { background: #fee2e2; }
+    .word-tag::after { content: " ×"; font-weight: 700; }
+
+    /* ---------- ROI ---------- */
+    .roi-form {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+    }
+    .roi-result {
+      margin-top: 22px; border-radius: 12px; padding: 18px;
+      background: var(--primary-soft); border: 1px solid #a7f3d0; font-size: 14px;
+    }
+    .roi-lines { display: flex; flex-direction: column; gap: 8px; }
+    .roi-line { display: flex; justify-content: space-between; gap: 12px; }
+    .roi-line b { font-variant-numeric: tabular-nums; }
+    .roi-verdict { margin-top: 14px; font-weight: 700; font-size: 16px; }
+
+    /* ---------- 导航宫格 ---------- */
+    .nav-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px; margin-bottom: 22px;
+    }
+    .nav-card {
+      position: relative; background: #fff; border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; text-decoration: none; color: var(--text);
+      transition: border-color .15s, transform .1s, box-shadow .15s;
+    }
+    .nav-card:hover {
+      border-color: var(--primary); transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(16,185,129,.1);
+    }
+    .nav-card .ico {
+      width: 34px; height: 34px; border-radius: 9px; background: var(--primary-soft);
+      display: flex; align-items: center; justify-content: center; margin-bottom: 10px;
+    }
+    .nav-card .name { font-weight: 700; font-size: 14px; word-break: break-all; }
+    .nav-card .url { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+    .nav-card .del {
+      position: absolute; top: 8px; right: 8px; border: none; background: transparent;
+      color: #9ca3af; font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 6px;
+    }
+    .nav-card .del:hover { background: #fee2e2; color: var(--danger); }
+    .add-nav-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .add-nav-row input { flex: 1 1 160px; }
+
+    input[type="file"] {
+      width: 100%; padding: 10px; border: 1px dashed var(--border);
+      border-radius: 10px; font-size: 13px; background: #fff; color: var(--muted);
+    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .inline-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    /* ---------- 移动端 ---------- */
+    @media (max-width: 820px) {
+      .app { flex-direction: column; }
+      .sidebar {
+        position: sticky; top: 0; width: 100%; bottom: auto;
+        padding: 10px 12px; border-right: none; border-bottom: 1px solid var(--border);
+        flex-direction: row; align-items: center; gap: 12px;
+      }
+      .brand { padding: 0; border: none; margin: 0; flex-shrink: 0; }
+      .brand-text span, .sidebar-foot { display: none; }
+      .nav {
+        flex-direction: row; overflow-x: auto; gap: 6px; flex: 1;
+        -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      }
+      .nav::-webkit-scrollbar { display: none; }
+      .nav-btn { width: auto; flex-shrink: 0; padding: 9px 12px; }
+      .nav-btn span { display: inline; }
+      .main { margin-left: 0; padding: 22px 14px 56px; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      .brand-text b { font-size: 13px; }
+      .nav-btn { font-size: 13px; }
+      .item { flex-direction: column; }
+      .cover { width: 100%; height: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 左侧固定导航 -->
+    <aside class="sidebar">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="#10b981"/>
+          <rect x="13" y="13" width="16" height="16" rx="4" fill="#fff"/>
+          <rect x="35" y="13" width="16" height="16" rx="4" fill="#fff" opacity=".75"/>
+          <rect x="13" y="35" width="16" height="16" rx="4" fill="#fff" opacity=".75"/>
+          <rect x="35" y="35" width="16" height="16" rx="4" fill="#fff"/>
+        </svg>
+        <div class="brand-text">
+          <b>6 合 1 工具箱</b>
+          <span>电商 · 短视频全能助手</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" type="button" data-tab="video">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>原视频提取</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="audio">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span>视频转文案</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="script">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>脚本违禁词</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="roi">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>ROI 测算</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="logo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>视频加水印</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg>
+          <span>常用导航</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">高效创作 · 一站式解决</div>
+    </aside>
+
+    <!-- 右侧工作区 -->
+    <main class="main">
+      <div class="page-head">
+        <h1>全能电商 &amp; 短视频 6 合 1 聚合工具箱</h1>
+        <p>原画提取 · 文案提取 · 违禁词检测 · 利润测算 · 视频水印 · 常用导航，一站搞定</p>
+      </div>
+
+      <!-- 1. 原视频提取 -->
+      <section class="panel" id="tab-video">
+        <div class="card">
+          <h2>无水印原视频提取</h2>
+          <p class="desc">粘贴抖音 / 小红书 / 快手等分享链接，解析最高码率无水印原画。</p>
+          <textarea id="inputText" placeholder="粘贴视频或图集分享链接，一行一个，支持混合文本自动识别链接…"></textarea>
+          <div class="actions">
+            <button class="btn-ghost" type="button" id="pasteBtn">粘贴剪贴板</button>
+            <button class="btn-ghost" type="button" id="clearBtn">清空</button>
+            <button class="btn-primary" type="button" id="extractBtn">开始提取原画</button>
+          </div>
+          <div style="margin-top:16px;">
+            <label class="field" for="cookieInput">高级选项 · Cookie（遇到风控时选填，仅本次请求使用）</label>
+            <input id="cookieInput" type="text" placeholder="粘贴对应平台网页 Cookie，通常留空即可" />
+          </div>
+          <div id="status" class="status"><span class="spinner"></span><span id="statusText"></span></div>
+        </div>
+        <div id="results" class="results"></div>
+        <div id="historyBox" class="history">
+          <div>最近提取记录（仅保存在当前浏览器）</div>
+          <div id="historyList" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- 2. 视频转文案 -->
+      <section class="panel" id="tab-audio" hidden>
+        <div class="card">
+          <h2>视频 / 音频转文案</h2>
+          <p class="desc">粘贴视频链接，自动提取视频中的语音文案与字幕文本。</p>
+          <textarea id="audioInput" placeholder="粘贴视频分享链接，提取其中的口播文案与字幕…"></textarea>
+          <div class="actions">
+            <button class="btn-primary" type="button" id="audioBtn">提取文案</button>
+          </div>
+          <div id="audioStatus" class="status"><span class="spinner"></span><span id="audioStatusText"></span></div>
+          <div id="audioResults" class="results"></div>
+        </div>
+      </section>
+
+      <!-- 3. 脚本违禁词检测 -->
+      <section class="panel" id="tab-script" hidden>
+        <div class="card">
+          <h2>口播脚本违禁词检测</h2>
+          <p class="desc">粘贴带货口播脚本，统计字数并高亮敏感 / 违禁词，助你合规过审。</p>
+          <textarea id="scriptInput" placeholder="在此粘贴口播脚本文本…"></textarea>
+          <div class="actions">
+            <button class="btn-primary" type="button" id="checkScriptBtn">开始检测</button>
+          </div>
+          <div class="section-title">文本统计</div>
+          <div id="scriptStats" class="stats-grid"></div>
+          <div class="section-title">高亮预览</div>
+          <div id="scriptHighlight" class="highlight"><span style="color:#9ca3af;">检测后在此显示高亮结果…</span></div>
+        </div>
+        <div class="card">
+          <h2>自定义敏感词</h2>
+          <p class="desc">添加你自己的词库，检测时一并高亮。点击标签可移除。</p>
+          <div class="actions" style="margin-top:0;">
+            <input id="customWordsInput" type="text" placeholder="输入一个或多个词，用空格或逗号分隔" style="flex:1;min-width:200px;" />
+            <button class="btn-primary" type="button" id="addWordBtn">添加词库</button>
+          </div>
+          <div id="customWordsList" class="word-tags"></div>
+        </div>
+      </section>
+
+      <!-- 4. ROI 测算 -->
+      <section class="panel" id="tab-roi" hidden>
+        <div class="card">
+          <h2>带货 ROI / 利润测算</h2>
+          <p class="desc">填写售价与各项成本，实时计算单件利润、利润率与投产比。</p>
+          <div class="roi-form">
+            <div>
+              <label class="field" for="roiPrice">商品售价 (元)</label>
+              <input id="roiPrice" type="number" value="99" step="any" min="0" />
+            </div>
+            <div>
+              <label class="field" for="roiCost">进货成本 (元)</label>
+              <input id="roiCost" type="number" value="35" step="any" min="0" />
+            </div>
+            <div>
+              <label class="field" for="roiFee">平台佣金 (元)</label>
+              <input id="roiFee" type="number" value="15" step="any" min="0" />
+            </div>
+            <div>
+              <label class="field" for="roiRefund">退款摊销 (元)</label>
+              <input id="roiRefund" type="number" value="12" step="any" min="0" />
+            </div>
+            <div>
+              <label class="field" for="roiShip">物流运费 (元)</label>
+              <input id="roiShip" type="number" value="5" step="any" min="0" />
+            </div>
+            <div>
+              <label class="field" for="roiTarget">目标 ROI</label>
+              <input id="roiTarget" type="number" value="10" step="any" min="0" />
+            </div>
+          </div>
+          <div id="roiResult" class="roi-result"></div>
+        </div>
+      </section>
+
+      <!-- 5. 视频加水印 -->
+      <section class="panel" id="tab-logo" hidden>
+        <div class="card">
+          <h2>视频添加图片水印</h2>
+          <p class="desc">上传视频与 Logo 图片，设置显示时长、位置与大小，一键合成。</p>
+          <div class="two-col">
+            <div>
+              <label class="field" for="logoVideoFile">源视频</label>
+              <input id="logoVideoFile" type="file" accept="video/*" />
+              <div class="inline-hint">选择需要加水印的视频文件</div>
+            </div>
+            <div>
+              <label class="field" for="logoImgFile">Logo 图片</label>
+              <input id="logoImgFile" type="file" accept="image/*" />
+              <div class="inline-hint">建议使用 PNG 透明底图片</div>
+            </div>
+          </div>
+          <div class="two-col" style="margin-top:16px;">
+            <div>
+              <label class="field" for="logoDuration">显示时长 (秒)</label>
+              <input id="logoDuration" type="number" value="1.5" step="0.1" min="0" />
+            </div>
+            <div>
+              <label class="field" for="logoScale">缩放比例 (%)</label>
+              <input id="logoScale" type="number" value="18" step="1" min="1" max="100" />
+            </div>
+          </div>
+          <div style="margin-top:16px;">
+            <label class="field" for="logoPos">水印位置</label>
+            <select id="logoPos">
+              <option value="top-right">右上角 (top-right)</option>
+              <option value="top-left">左上角 (top-left)</option>
+              <option value="bottom-right">右下角 (bottom-right)</option>
+              <option value="bottom-left">左下角 (bottom-left)</option>
+            </select>
+          </div>
+          <div class="actions">
+            <button class="btn-primary" type="button" id="logoSubmitBtn">生成加水印视频</button>
+          </div>
+          <div id="logoStatus" class="status"><span class="spinner"></span><span id="logoStatusText"></span></div>
+        </div>
+      </section>
+
+      <!-- 6. 常用导航 -->
+      <section class="panel" id="tab-nav" hidden>
+        <div class="card">
+          <h2>常用网址导航</h2>
+          <p class="desc">收藏你常用的创作 / 后台 / 数据网站，点击卡片即可快捷访问。</p>
+          <div id="navGrid" class="nav-grid"></div>
+          <div class="section-title">添加新导航</div>
+          <div class="add-nav-row">
+            <input id="navNameInput" type="text" placeholder="名称，如：创作中心" />
+            <input id="navUrlInput" type="url" placeholder="网址，如：https://example.com" />
+            <button class="btn-primary" type="button" id="addNavBtn">添加导航</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
