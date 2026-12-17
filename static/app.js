@@ -713,24 +713,50 @@
   };
 
   function computeRoi() {
-    const P = num("roiPrice");
-    const C = num("roiCost");
-    const F = num("roiFee");
-    const R = num("roiRefund");
-    const S = num("roiShip");
-    const T = num("roiTarget");
+    // 百分比输入统一转为小数费率
+    const gmv = num("roiGmv");
+    const refundRate = num("roiRefund") / 100;
+    const vatRate = num("roiVat") / 100;
+    const adTaxRate = num("roiAdTax") / 100;
+    const grossRate = num("roiGross") / 100;
+    const fixedRate = num("roiFixed") / 100;
+    const otherRate = num("roiOther") / 100;
+    const cpsRate = num("roiCps") / 100;
+    const opLaborRate = num("roiOpLabor") / 100;
+    const outLaborRate = num("roiOutLabor") / 100;
+    const targetProfitRate = num("roiTargetProfit") / 100;
+    const currentRoi = num("roiCurrent");
 
-    // 退款摊销占售价的比例视作退款率
-    const refundRate = P > 0 ? Math.min(Math.max(R / P, 0), 1) : 0;
-    const validRate = 1 - refundRate; // 有效成交率
-    const grossProfit = P - C - F - R - S; // 单单毛利（未计推广费）
+    // 无税收入 = 含税 GMV × (1 − 退款率) ÷ (1 + 商品增值税率)
+    const netRevenue = (gmv * (1 - refundRate)) / (1 + vatRate);
 
-    const breakEvenRoi = grossProfit > 0 ? P / grossProfit : Infinity;
-    // 以「目标 ROI 输入值」作为目标净利率(%)，求达到该净利率所需的安全 ROI
-    const targetMargin = T / 100;
-    const adBudget = grossProfit - P * targetMargin; // 可承受的单单广告成本
-    const safeRoi = adBudget > 0 ? P / adBudget : Infinity;
-    const maxAdFee = grossProfit * validRate; // 考虑退货后单单最大可承受推广费
+    // 保本可承受投放费率 = 毛利率 − 固定 − 其他 − CPS − 运营人工 − 外包人工
+    const breakEvenAdRate = grossRate - fixedRate - otherRate - cpsRate - opLaborRate - outLaborRate;
+    // 保本账号 ROI = (1+增值税率) ÷ ((1−退款率) × (1+广告进项税率) × 保本可承受投放费率)
+    const breakEvenRoi = breakEvenAdRate > 0
+      ? (1 + vatRate) / ((1 - refundRate) * (1 + adTaxRate) * breakEvenAdRate)
+      : Infinity;
+
+    // 目标投放费率 = 保本可承受投放费率 − 目标财务利润率
+    const targetAdRate = breakEvenAdRate - targetProfitRate;
+    // 目标安全账号 ROI = (1+增值税率) ÷ ((1−退款率) × (1+广告进项税率) × 目标投放费率)
+    const targetSafeRoi = targetAdRate > 0
+      ? (1 + vatRate) / ((1 - refundRate) * (1 + adTaxRate) * targetAdRate)
+      : Infinity;
+
+    // 按当前账号 ROI 正算现金花费与实际投放费率
+    const bookSpend = currentRoi > 0 ? gmv / currentRoi : Infinity;
+    const cashSpend = bookSpend / (1 + adTaxRate);
+    const actualAdRate = netRevenue > 0 ? cashSpend / netRevenue : Infinity;
+
+    // 利润表（各项费率均以无税收入为基数）
+    const grossProfit = netRevenue * grossRate;
+    const fixedFee = netRevenue * fixedRate;
+    const otherFee = netRevenue * otherRate;
+    const cpsFee = netRevenue * cpsRate;
+    const laborFee = netRevenue * (opLaborRate + outLaborRate);
+    const financeProfit = grossProfit - fixedFee - otherFee - cpsFee - laborFee - cashSpend;
+    const financeProfitRate = netRevenue > 0 ? financeProfit / netRevenue : 0;
 
     const result = $("roiResult");
     result.innerHTML = "";
@@ -745,38 +771,65 @@
       row.appendChild(b);
       lines.appendChild(row);
     }
+    function section(title) {
+      const h = el("div", "roi-verdict");
+      h.style.cssText = "margin:10px 0 2px;font-weight:700;color:#0f766e;";
+      h.textContent = title;
+      lines.appendChild(h);
+    }
 
-    line("有效成交率（1 − 退款率）", fmt(validRate * 100, 2) + "%", validRate < 1 ? "bad" : "good");
-    line("退款率（退款摊销 ÷ 售价）", fmt(refundRate * 100, 2) + "%");
-    line("单单毛利", fmt(grossProfit) + " 元", grossProfit >= 0 ? "good" : "bad");
-    line("保本 ROI（售价 ÷ 单单毛利）", isFinite(breakEvenRoi) ? fmt(breakEvenRoi) : "无法保本（毛利≤0）");
-    line(
-      "达到目标净利率 " + fmt(T, 2) + "% 的安全 ROI",
-      isFinite(safeRoi) ? fmt(safeRoi) : "目标净利率过高，无法达到"
-    );
-    line("单单最大可承受推广费", fmt(maxAdFee) + " 元", "good");
+    section("一、无税收入与投放阈值");
+    line("无税收入（含税 GMV 扣退款、除增值税）", fmt(netRevenue) + " 元", "good");
+    line("保本可承受投放费率", fmt(breakEvenAdRate * 100, 2) + "%", breakEvenAdRate > 0 ? "good" : "bad");
+    line("保本账号 ROI", isFinite(breakEvenRoi) ? fmt(breakEvenRoi) : "无法保本（投放费率≤0）", isFinite(breakEvenRoi) ? "good" : "bad");
+    line("目标投放费率（保本费率 − 目标利润率）", fmt(targetAdRate * 100, 2) + "%", targetAdRate > 0 ? "good" : "bad");
+    line("目标安全账号 ROI", isFinite(targetSafeRoi) ? fmt(targetSafeRoi) : "目标利润率过高，无法达到", isFinite(targetSafeRoi) ? "good" : "bad");
+
+    section("二、按当前账号 ROI 正算");
+    line("账面总花费（GMV ÷ 当前 ROI）", isFinite(bookSpend) ? fmt(bookSpend) + " 元" : "—");
+    line("账户现金花费（账面花费 ÷ 1+进项税）", isFinite(cashSpend) ? fmt(cashSpend) + " 元" : "—");
+    line("实际投放费率（现金花费 ÷ 无税收入）", isFinite(actualAdRate) ? fmt(actualAdRate * 100, 2) + "%" : "—");
+
+    section("三、财务利润表（费率均基于无税收入）");
+    line("毛利额", fmt(grossProfit) + " 元", "good");
+    line("固定费用", "− " + fmt(fixedFee) + " 元");
+    line("其他费用", "− " + fmt(otherFee) + " 元");
+    line("CPS 费用", "− " + fmt(cpsFee) + " 元");
+    line("人工费用（运营 + 外包）", "− " + fmt(laborFee) + " 元");
+    line("账户现金花费", "− " + fmt(cashSpend) + " 元");
+    line("财务利润额", fmt(financeProfit) + " 元", financeProfit >= 0 ? "good" : "bad");
+    line("财务利润率", fmt(financeProfitRate * 100, 2) + "%", financeProfitRate >= 0 ? "good" : "bad");
 
     result.appendChild(lines);
 
     const verdict = el("div", "roi-verdict");
-    if (grossProfit <= 0) {
-      verdict.textContent = "当前售价覆盖不了成本，任何投放都会亏损，请调整定价或成本。";
+    if (breakEvenAdRate <= 0) {
+      verdict.textContent = "各项费率之和已吞噬毛利，保本投放费率≤0，任何投放都会亏损，请调整费率结构。";
       verdict.style.color = "var(--danger)";
-    } else if (!isFinite(safeRoi)) {
-      verdict.textContent = "目标净利率超过毛利空间，请降低目标或优化成本。";
+    } else if (targetAdRate <= 0) {
+      verdict.textContent = "目标财务利润率 ≥ 保本投放费率，无安全投放空间，请降低目标利润率或优化费率结构。";
       verdict.style.color = "var(--danger)";
-    } else if (T >= safeRoi) {
-      verdict.textContent = "目标 ROI " + fmt(T, 2) + " ≥ 安全 ROI " + fmt(safeRoi) + "，达到目标即可实现预期净利率。";
+    } else if (!isFinite(actualAdRate)) {
+      verdict.textContent = "当前账号 ROI 需大于 0 才能正算花费与利润。";
+      verdict.style.color = "var(--danger)";
+    } else if (actualAdRate <= targetAdRate) {
+      verdict.textContent = "当前实际投放费率 " + fmt(actualAdRate * 100, 2) + "% ≤ 目标投放费率 " + fmt(targetAdRate * 100, 2) + "%，财务利润率达标（当前 " + fmt(financeProfitRate * 100, 2) + "%）。";
       verdict.style.color = "var(--primary-dark)";
-    } else {
-      verdict.textContent = "注意：目标 ROI " + fmt(T, 2) + " 低于安全 ROI " + fmt(safeRoi) + "，需提升至 " + fmt(safeRoi) + " 以上才能达标。";
+    } else if (actualAdRate <= breakEvenAdRate) {
+      verdict.textContent = "当前实际投放费率 " + fmt(actualAdRate * 100, 2) + "% 高于目标但低于保本费率 " + fmt(breakEvenAdRate * 100, 2) + "%，仍有微利（当前财务利润率 " + fmt(financeProfitRate * 100, 2) + "%）。";
       verdict.style.color = "#b45309";
+    } else {
+      verdict.textContent = "当前实际投放费率 " + fmt(actualAdRate * 100, 2) + "% 已超过保本费率 " + fmt(breakEvenAdRate * 100, 2) + "%，账号处于亏损状态（当前财务利润率 " + fmt(financeProfitRate * 100, 2) + "%）。";
+      verdict.style.color = "var(--danger)";
     }
     result.appendChild(verdict);
   }
 
   function initRoiTab() {
-    ["roiPrice", "roiCost", "roiFee", "roiRefund", "roiShip", "roiTarget"].forEach(function (id) {
+    [
+      "roiGmv", "roiRefund", "roiVat", "roiAdTax", "roiGross", "roiFixed",
+      "roiOther", "roiCps", "roiOpLabor", "roiOutLabor", "roiTargetProfit", "roiCurrent",
+    ].forEach(function (id) {
       $(id).addEventListener("input", computeRoi);
     });
     computeRoi();
@@ -860,7 +913,7 @@
     { name: "飞书妙记", url: "https://www.feishu.cn/minutes" },
     { name: "小红书创作平台", url: "https://creator.xiaohongshu.com/" },
     { name: "Gemini 网页端", url: "https://gemini.google.com/" },
-    { name: "本地蕉下工作台", url: "http://127.0.0.1:8787" },
+    { name: "本地电商运营工作台", url: "/ops-hub/" },
   ];
   let customNavs = storageGet(NAV_KEY, []);
   if (!Array.isArray(customNavs)) customNavs = [];

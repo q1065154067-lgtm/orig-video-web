@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>电商运营数据分析工作台</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">电</div>
+        <div>
+          <div class="brand-title">电商运营工作台</div>
+          <div class="brand-sub">Ops Hub</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="sales-color">
+          <span class="nav-badge">色</span>
+          <span class="nav-text">
+            <strong>销售色码占比</strong>
+            <small>月度 / 季度存档 · 领导版导出</small>
+          </span>
+        </button>
+        <button class="nav-item" data-tab="weekly-report">
+          <span class="nav-badge">周</span>
+          <span class="nav-text">
+            <strong>库存交付周报</strong>
+            <small>自动算货值 · 领导版导出</small>
+          </span>
+        </button>
+        <button class="nav-item" data-tab="inventory">
+          <span class="nav-badge">库</span>
+          <span class="nav-text">
+            <strong>商品速查</strong>
+            <small>多货号库存 · 7天周转</small>
+          </span>
+        </button>
+        <button class="nav-item" data-tab="anchor">
+          <span class="nav-badge">播</span>
+          <span class="nav-text">
+            <strong>主播数据分析</strong>
+            <small>蝉管家时均排名 · 存档对比</small>
+          </span>
+        </button>
+        <button class="nav-item" data-tab="material">
+          <span class="nav-badge" style="background:#d97706;color:#fff">素</span>
+          <span class="nav-text">
+            <strong>素材双期对比</strong>
+            <small>前后周/月 · 新老起量率</small>
+          </span>
+        </button>
+        <button class="nav-item" data-tab="video-logo">
+          <span class="nav-badge">影</span>
+          <span class="nav-text">
+            <strong>视频首秒加 Logo</strong>
+            <small>本机 ffmpeg · 批量无损</small>
+          </span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="pill-ok">本地运行 · 数据不出本机</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- Module 1: 销售色码占比 -->
+      <section id="tab-sales-color" class="tab-panel active">
+        <header class="page-header">
+          <div>
+            <h1>销售色码占比</h1>
+            <p class="subtitle">整包拖入自动识别货号/店铺/月份 · 导出严格遵循微软雅黑 11 号、居中、万格式、1 位小数与合项/分项透视表</p>
+          </div>
+          <div class="header-actions">
+            <button id="toggleManageBtn" class="btn btn-secondary">管理 / 删除货号</button>
+            <button id="exportExcelBtn" class="btn btn-primary">导出领导版 Excel</button>
+          </div>
+        </header>
+
+        <!-- Smart Dropzone -->
+        <div id="dropzone" class="dropzone">
+          <div class="dropzone-left">
+            <div class="dropzone-title">拖入整个月份文件夹或多份销售 Excel（支持 .xlsx / .xls / .csv）</div>
+            <div class="dropzone-desc">自动从文件名识别 <b>货号（如 LC003/PM002/PM023）</b> 与 <b>店铺</b>，完全相同的文件自动去重跳过。</div>
+          </div>
+          <div class="dropzone-controls">
+            <input id="importCodeOverride" type="text" placeholder="可选：强制指定货号" />
+            <label class="btn btn-outline file-btn">
+              选择文件
+              <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" multiple hidden />
+            </label>
+          </div>
+        </div>
+        <div id="importFeedback" class="feedback hidden"></div>
+
+        <!-- Filter Bar -->
+        <section class="card filter-card">
+          <div class="filter-row">
+            <div class="field">
+              <label>店铺范围</label>
+              <select id="filterShop"></select>
+            </div>
+            <div class="field">
+              <label>统计/导出版本</label>
+              <div class="segmented" id="periodTypeGroup">
+                <button data-type="day">日度</button>
+                <button data-type="week">周度</button>
+                <button data-type="month" class="active">月度</button>
+                <button data-type="quarter">季度</button>
+                <button data-type="year">年度</button>
+                <button data-type="months">多月</button>
+                <button data-type="all">全量</button>
+              </div>
+            </div>
+            <div class="field" id="singlePeriodWrap">
+              <label>选择时间</label>
+              <select id="filterPeriod"></select>
+            </div>
+            <div class="field">
+              <label>排序/矩阵口径</label>
+              <div class="segmented" id="metricGroup">
+                <button data-metric="amount" class="active">支付金额(万)</button>
+                <button data-metric="pieces">成交件数</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="multiMonthsWrap" class="chips-bar hidden">
+            <span class="chips-label">勾选月份：</span>
+            <div id="multiMonthsList" class="chips-list"></div>
+          </div>
+
+          <div class="chips-bar">
+            <span class="chips-label">在推货号：</span>
+            <button id="selectAllCodesBtn" class="chip-action">全选</button>
+            <button id="clearCodesBtn" class="chip-action">清空</button>
+            <div id="codeChips" class="chips-list"></div>
+            <button id="toggleShowArchivedBtn" class="chip-action" style="margin-left:auto">显示已隐藏 (0)</button>
+          </div>
+        </section>
+
+        <!-- Data Management Drawer (collapsible) -->
+        <section id="manageSection" class="card manage-card hidden">
+          <div class="section-head">
+            <h3>货号隐藏 / 删除与已存表格管理</h3>
+            <div class="inline-form">
+              <input id="newProdCode" type="text" placeholder="货号 如 PM006" style="width:120px" />
+              <input id="newProdName" type="text" placeholder="产品简称（可选）" style="width:160px" />
+              <button id="addProdBtn" class="btn btn-secondary btn-sm">新增/改名</button>
+              <button id="clearAllBtn" class="btn btn-secondary btn-sm" style="color:#dc2626;border-color:#fecaca">清空全部数据</button>
+            </div>
+          </div>
+          <div id="manageList" class="manage-grid"></div>
+        </section>
+
+        <!-- Overview KPI Strip -->
+        <section id="kpiStrip" class="kpi-grid"></section>
+
+        <!-- Visual Analytics Dashboard (Charts + Executive Insights) -->
+        <section id="chartsDeck" class="charts-deck hidden"></section>
+
+        <!-- Overview Table (合项) -->
+        <section id="overviewCard" class="card hidden">
+          <div class="section-head">
+            <h2 id="overviewTitle">全品销售合项汇总</h2>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span id="overviewMeta" class="meta-tag"></span>
+              <button id="copyOverviewTableBtn" class="btn btn-secondary btn-sm">复制总表</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="overviewTable" class="data-table"></table>
+          </div>
+        </section>
+
+        <!-- Per-Product Detail Pivot Cards (分项) -->
+        <div id="productCards" class="product-cards"></div>
+      </section>
+
+      <!-- Module 2: 库存交付周报 -->
+      <section id="tab-weekly-report" class="tab-panel">
+        <header class="page-header">
+          <div>
+            <h1>库存交付周报汇总</h1>
+            <p class="subtitle">替代原网页版工具 · 直接填客单价自动算总货值 · 一键生成周报 PART 2 文案与领导版 Excel</p>
+          </div>
+          <div class="header-actions">
+            <button id="copyPart2Btn" class="btn btn-secondary" disabled>复制 PART 2 文案</button>
+            <button id="exportWeeklyInvBtn" class="btn btn-primary" disabled>导出领导版 Excel</button>
+          </div>
+        </header>
+
+        <section class="card filter-card">
+          <div class="section-head">
+            <h3>1. 当前抖音可发库存表（与「商品速查」共用，上传一次即可）</h3>
+            <span id="invFileStatus" class="meta-tag">尚未上传库存表</span>
+          </div>
+          <div class="filter-row" style="align-items:center">
+            <label class="btn btn-outline file-btn">
+              上传 / 更换抖音可发库存表 (.xlsx)
+              <input id="invFileInput" type="file" accept=".xlsx,.xls" hidden />
+            </label>
+            <span style="font-size:12px;color:#64748b">库存口径：自播-自营仓 + 自播-共享仓 + 部门共享仓（不含 DP 仓）；交付口径：自播-自营交付计划</span>
+          </div>
+        </section>
+
+        <section class="card filter-card">
+          <div class="section-head">
+            <h3>2. 生成本周库存交付汇总（支持一次选多份罗盘 7 天销售表）</h3>
+          </div>
+          <div class="filter-row">
+            <div class="field">
+              <label>货号 / 项目编号</label>
+              <input id="wkProjectQuery" type="text" placeholder="如 LC003 / PM002 / PM023" list="invProjectDatalist" />
+              <datalist id="invProjectDatalist"></datalist>
+            </div>
+            <div class="field">
+              <label>客单价（元，自动算总货值）</label>
+              <input id="wkUnitPrice" type="number" step="0.1" placeholder="如 112 / 179 / 219" style="width:150px" />
+            </div>
+            <div class="field">
+              <label>汇总维度</label>
+              <select id="wkGroupMode">
+                <option value="auto">自动识别（均码按颜色 / 服饰按色码）</option>
+                <option value="color">仅按颜色汇总</option>
+                <option value="color_size">按颜色 + 尺码汇总</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>统计天数</label>
+              <input id="wkSalesDays" type="number" value="7" min="1" max="31" style="width:80px" />
+            </div>
+            <div class="field">
+              <label>本周罗盘 SKU 销售表（可多选）</label>
+              <label class="btn btn-outline file-btn">
+                <span id="wkSalesFilesLabel">选择销售 Excel（0 份）</span>
+                <input id="wkSalesFilesInput" type="file" accept=".xlsx,.xls,.csv" multiple hidden />
+              </label>
+            </div>
+            <div class="field" style="justify-content:flex-end">
+              <label>&nbsp;</label>
+              <button id="runWeeklyInvBtn" class="btn btn-primary">生成库存交付周报</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="wkInvFeedback" class="feedback hidden"></div>
+        <section id="wkInvKpi" class="kpi-grid"></section>
+        <section id="wkInvResultCard" class="card hidden">
+          <div class="section-head">
+            <h2 id="wkInvResultTitle">库存与周度销售明细</h2>
+            <span id="wkInvResultMeta" class="meta-tag"></span>
+          </div>
+          <div class="table-wrap">
+            <table id="wkInvTable" class="data-table"></table>
+          </div>
+          <div style="margin-top:16px">
+            <div class="sub-block-title">自动生成的周报 PART 2 文案（可直接粘贴进钉钉）</div>
+            <textarea id="wkPart2Preview" rows="10" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-family:inherit;font-size:13px;line-height:1.6"></textarea>
+          </div>
+        </section>
+      </section>
+
+      <!-- Module 3: 商品速查 -->
+      <section id="tab-inventory" class="tab-panel">
+        <header class="page-header">
+          <div>
+            <h1>商品速查</h1>
+            <p class="subtitle" id="lookupInvStatus">尚未上传库存表 · 支持多货号批量查询、项目组合收藏与 7 天周转核对</p>
+          </div>
+          <div class="header-actions">
+            <label class="btn btn-outline file-btn">
+              上传 / 更换库存表 (.xlsx)
+              <input id="lookupInvFileInput" type="file" accept=".xlsx,.xls" hidden />
+            </label>
+            <button id="copyLookupTextBtn" class="btn btn-secondary" disabled>复制全部为文字</button>
+          </div>
+        </header>
+
+        <section class="card filter-card">
+          <div class="filter-row" style="align-items:flex-end">
+            <div class="field" style="flex:1;min-width:260px">
+              <label>输入货号 / 项目编号（支持空格、逗号或换行分隔多个）</label>
+              <input id="lookupInput" type="text" placeholder="例如：LC003 PM002 PM023 PM006" />
+            </div>
+            <div class="field">
+              <button id="runLookupBtn" class="btn btn-primary">立即查询</button>
+            </div>
+            <div class="field">
+              <input id="saveGroupName" type="text" placeholder="保存为组合名，如 秋冬主推" style="width:180px" />
+            </div>
+            <div class="field">
+              <button id="saveLookupGroupBtn" class="btn btn-secondary">保存组合</button>
+            </div>
+          </div>
+          <div class="chips-bar" style="margin-top:10px">
+            <span class="chips-label">常用组合：</span>
+            <div id="lookupGroupsList" class="chips-list"></div>
+          </div>
+        </section>
+
+        <div id="lookupFeedback" class="feedback hidden"></div>
+        <div id="lookupResults" class="product-cards"></div>
+      </section>
+
+      <!-- Module 4: 主播数据分析 -->
+      <section id="tab-anchor" class="tab-panel">
+        <header class="page-header">
+          <div>
+            <h1>主播数据分析</h1>
+            <p class="subtitle">拖入蝉管家主播导出 Excel · 自动按账号/周期存档去重 · 一键复制周报时均排名与导出领导版 Excel</p>
+          </div>
+          <div class="header-actions">
+            <button id="copyAnchorRankBtn" class="btn btn-secondary" disabled>复制时均排名</button>
+            <button id="exportAnchorBtn" class="btn btn-primary" disabled>导出领导版 Excel</button>
+          </div>
+        </header>
+
+        <section class="card filter-card">
+          <div class="filter-row" style="align-items:flex-end">
+            <div class="field">
+              <label>导入目标账号名</label>
+              <input id="anchorAccountInput" type="text" placeholder="如 品牌旗舰店 / 时尚饰品" value="品牌旗舰店" />
+            </div>
+            <div class="field">
+              <label>周期标签（可选，不填自动识别）</label>
+              <input id="anchorPeriodInput" type="text" placeholder="如 2026-11-20~2026-11-26" />
+            </div>
+            <div class="field">
+              <label class="btn btn-outline file-btn">
+                导入蝉管家主播表 (.xlsx)
+                <input id="anchorFileInput" type="file" accept=".xlsx,.xls,.csv" multiple hidden />
+              </label>
+            </div>
+            <div class="field">
+              <label>查看账号</label>
+              <select id="anchorAccountSelect"></select>
+            </div>
+            <div class="field">
+              <label>查看周期</label>
+              <select id="anchorPeriodSelect"></select>
+            </div>
+            <div class="field">
+              <button id="delAnchorAccBtn" class="btn btn-secondary btn-sm" style="color:#dc2626;border-color:#fecaca">删当前账号</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="anchorFeedback" class="feedback hidden"></div>
+        <section id="anchorKpi" class="kpi-grid"></section>
+        <section id="anchorResultCard" class="card hidden">
+          <div class="section-head">
+            <h2 id="anchorResultTitle">主播带货时均排名</h2>
+            <span id="anchorResultMeta" class="meta-tag"></span>
+          </div>
+          <div class="table-wrap">
+            <table id="anchorTable" class="data-table"></table>
+          </div>
+          <div id="anchorRankBox" style="margin-top:12px;padding:12px;background:#f8fafc;border-radius:10px;font-size:13px;white-space:pre-wrap"></div>
+        </section>
+      </section>
+
+      <!-- Module 6: 素材双期对比分析 -->
+      <section id="tab-material" class="tab-panel">
+        <header class="page-header">
+          <div>
+            <h1>乘方 / 千川素材双期对比分析</h1>
+            <p class="subtitle">丢表就出 · 前一周 vs 后一周 / 上月 vs 本月双期对比 · 新老起量率、编导排行、高清配图与周报 PART 3 一键生成</p>
+          </div>
+          <div class="header-actions">
+            <button id="copyMatImgBtn" class="btn btn-secondary" disabled>可视化复制为图片</button>
+            <button id="copyMatTextBtn" class="btn btn-secondary" disabled>复制周报投放/内容段</button>
+            <button id="exportMatExcelBtn" class="btn btn-primary" disabled>导出领导版 Excel</button>
+          </div>
+        </header>
+
+        <section class="card filter-card">
+          <div class="filter-row">
+            <div class="field">
+              <label>本期名称（如 本周 11.20-11.26）</label>
+              <input id="matCurLabel" type="text" value="本周" style="width:160px" />
+            </div>
+            <div class="field">
+              <label>本期素材表（必选，可多选）</label>
+              <label class="btn btn-outline file-btn">
+                <span id="matCurFilesLabel">选择本期 Excel/CSV (0)</span>
+                <input id="matCurFiles" type="file" accept=".xlsx,.xls,.csv" multiple hidden />
+              </label>
+            </div>
+            <div class="field">
+              <label>本期新素材起始日（可选）</label>
+              <input id="matCurSince" type="date" />
+            </div>
+            <div class="field">
+              <label>对比期名称（如 上周 / 上月）</label>
+              <input id="matCmpLabel" type="text" value="上周" style="width:140px" />
+            </div>
+            <div class="field">
+              <label>对比期素材表（可选，做双期对比）</label>
+              <label class="btn btn-outline file-btn">
+                <span id="matCmpFilesLabel">选择对比期 Excel/CSV (0)</span>
+                <input id="matCmpFiles" type="file" accept=".xlsx,.xls,.csv" multiple hidden />
+              </label>
+            </div>
+            <div class="field">
+              <label>对比期新素材起始日（可选）</label>
+              <input id="matCmpSince" type="date" />
+            </div>
+          </div>
+          <div class="filter-row" style="margin-top:12px;align-items:flex-end">
+            <div class="field">
+              <label>起量门槛 1 (元)</label>
+              <input id="matTh1" type="number" value="500" style="width:95px" />
+            </div>
+            <div class="field">
+              <label>爆款门槛 2 (元)</label>
+              <input id="matTh2" type="number" value="1000" style="width:95px" />
+            </div>
+            <div class="field" style="flex:1;min-width:240px">
+              <label>ROI 系数调整说明（自动写入周报 2.投放）</label>
+              <input id="matRoiNote" type="text" value="本周暂未做系数调整" />
+            </div>
+            <div class="field">
+              <button id="runMatAnalyzeBtn" class="btn btn-primary">立即生成双期素材分析</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="matFeedback" class="feedback hidden"></div>
+        <div id="matDashboardCapture">
+          <section id="matKpiStrip" class="kpi-grid"></section>
+          <section id="matChartsDeck" class="charts-deck hidden"></section>
+        </div>
+        <section id="matTablesCard" class="card hidden">
+          <div class="product-card-grid">
+            <div>
+              <div class="sub-block-head" style="margin-top:0">
+                <span>本期新素材 TOP 榜</span>
+              </div>
+              <div class="table-wrap"><table id="matNewTable" class="data-table"></table></div>
+            </div>
+            <div>
+              <div class="sub-block-head" style="margin-top:0">
+                <span>老素材头部依赖 TOP 榜</span>
+              </div>
+              <div class="table-wrap"><table id="matOldTable" class="data-table"></table></div>
+            </div>
+          </div>
+          <div class="sub-block-head">
+            <span>编导 / 创作者标签产出排行</span>
+          </div>
+          <div class="table-wrap"><table id="matCreatorTable" class="data-table"></table></div>
+          <div style="margin-top:16px">
+            <div class="sub-block-title">自动生成的周报 PART 3（2.投放 + 3.内容）专业文案</div>
+            <textarea id="matWeeklyText" rows="12" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-family:inherit;font-size:13px;line-height:1.6"></textarea>
+          </div>
+        </section>
+      </section>
+
+      <!-- Module 5: 视频首秒加 Logo -->
+      <section id="tab-video-logo" class="tab-panel">
+        <header class="page-header">
+          <div>
+            <h1>视频首秒加 Logo</h1>
+            <p class="subtitle">调用本机 ffmpeg 批量处理 · 自动输出到原目录「已加Logo视频」子文件夹，绝不覆盖原视频</p>
+          </div>
+          <div class="header-actions">
+            <span id="ffmpegStatusTag" class="meta-tag">检测 ffmpeg 中...</span>
+          </div>
+        </header>
+
+        <section class="card filter-card">
+          <div class="filter-row">
+            <div class="field" style="flex:1;min-width:280px">
+              <label>视频文件夹完整路径</label>
+              <input id="vlVideoDir" type="text" placeholder="例如：/path/to/待加Logo视频" />
+            </div>
+            <div class="field" style="flex:1;min-width:280px">
+              <label>Logo 图片路径（推荐透明底 PNG）</label>
+              <input id="vlLogoPath" type="text" placeholder="例如：/path/to/logo.png" />
+            </div>
+          </div>
+          <div class="filter-row" style="margin-top:12px;align-items:flex-end">
+            <div class="field">
+              <label>Logo 位置</label>
+              <select id="vlPosition">
+                <option value="top-left">左上角</option>
+                <option value="top-right">右上角</option>
+                <option value="bottom-left">左下角</option>
+                <option value="bottom-right">右下角</option>
+                <option value="center">正中央</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>宽度占比 (%)</label>
+              <input id="vlScalePct" type="number" value="18" min="5" max="50" style="width:90px" />
+            </div>
+            <div class="field">
+              <label>边距 (px)</label>
+              <input id="vlMarginPx" type="number" value="24" min="0" max="200" style="width:90px" />
+            </div>
+            <div class="field">
+              <label>显示时长 (秒)</label>
+              <input id="vlDurationSec" type="number" value="1.0" step="0.1" min="0.2" max="15" style="width:90px" />
+            </div>
+            <div class="field">
+              <button id="runVideoLogoBtn" class="btn btn-primary">开始批量加 Logo</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="vlFeedback" class="feedback hidden"></div>
+        <section id="vlResultCard" class="card hidden">
+          <div class="section-head">
+            <h3>批量处理结果</h3>
+            <span id="vlOutDirTag" class="meta-tag"></span>
+          </div>
+          <div id="vlResultList" style="font-size:13px;line-height:1.8"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="./app.js"></script>
+  <script src="./modules.js"></script>
+</body>
+</html>

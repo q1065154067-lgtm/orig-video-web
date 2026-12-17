@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 gemini_review.md
 *.log
+ops-hub/node_modules/
+ops-hub/data/

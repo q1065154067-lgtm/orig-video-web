@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
@@ -591,6 +591,55 @@ async def index() -> HTMLResponse:
     if not html_file.is_file():
         return HTMLResponse("<h1>index.html not found</h1>", status_code=404)
     return HTMLResponse(html_file.read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------------------
+# ops-hub 反向代理：把电商运营工作台完整嵌入本工具箱
+# ---------------------------------------------------------------------------
+OPS_HUB_BASE_URL = "http://127.0.0.1:3820"
+
+# 逐跳头与长度/编码头不转发，避免 Excel / MP4 二进制响应被破坏
+_HOP_BY_HOP_HEADERS = {
+    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+    "te", "trailer", "transfer-encoding", "upgrade", "host",
+    "content-length", "content-encoding",
+}
+
+
+@app.get("/ops-hub")
+async def ops_hub_redirect() -> RedirectResponse:
+    return RedirectResponse("/ops-hub/")
+
+
+@app.api_route("/ops-hub/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
+async def ops_hub_proxy(path: str, request: Request) -> Response:
+    url = f"{OPS_HUB_BASE_URL}/{path}"
+    if request.url.query:
+        url = f"{url}?{request.url.query}"
+
+    headers = {
+        k: v for k, v in request.headers.items()
+        if k.lower() not in _HOP_BY_HOP_HEADERS
+    }
+    body = await request.body()
+
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        upstream = await client.request(
+            request.method,
+            url,
+            content=body,
+            headers=headers,
+        )
+
+    resp_headers = {
+        k: v for k, v in upstream.headers.items()
+        if k.lower() not in _HOP_BY_HOP_HEADERS
+    }
+    return Response(
+        content=upstream.content,
+        status_code=upstream.status_code,
+        headers=resp_headers,
+    )
 
 
 @app.post("/api/extract")

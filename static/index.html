@@ -94,6 +94,27 @@
       color: var(--primary-dark);
     }
     .nav-btn.active svg { opacity: 1; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 12px;
+      margin-top: 4px;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      background: #fffbeb;
+      color: #92400e;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: background .15s, box-shadow .15s;
+      white-space: nowrap;
+    }
+    .nav-item small { display: block; font-size: 10px; font-weight: 500; color: #b45309; white-space: normal; }
+    .nav-item:hover { background: #fef3c7; box-shadow: 0 2px 8px rgba(217,119,6,.15); }
+    .nav-item.active { background: #fde68a; color: #78350f; box-shadow: 0 2px 10px rgba(217,119,6,.25); }
     .sidebar-foot {
       margin-top: auto;
       padding: 12px 8px 0;
@@ -429,6 +450,10 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg>
           <span>常用导航</span>
         </button>
+        <button class="nav-item" type="button" data-tab="opshub">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13 5.4 5M7 13l-2 4h14"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg>
+          <span>电商运营工作台<small>色码 / 库存 / 主播 / 千川 / 加 Logo</small></span>
+        </button>
       </nav>
 
       <div class="sidebar-foot">高效创作 · 一站式解决</div>
@@ -504,35 +529,59 @@
         </div>
       </section>
 
-      <!-- 4. ROI 测算 -->
+      <!-- 4. ROI 测算（真实抖音财务利润表口径） -->
       <section class="panel" id="tab-roi" hidden>
         <div class="card">
-          <h2>带货 ROI / 利润测算</h2>
-          <p class="desc">填写售价与各项成本，实时计算单件利润、利润率与投产比。</p>
+          <h2>带货 ROI / 财务利润测算</h2>
+          <p class="desc">按真实财务口径：含税 GMV 扣退款、除增值税得无税收入，各项费率均以无收入为基数，广告按进项税还原现金花费。实时计算保本 / 目标安全 ROI 与当前账号的实际财务利润。</p>
           <div class="roi-form">
             <div>
-              <label class="field" for="roiPrice">商品售价 (元)</label>
-              <input id="roiPrice" type="number" value="99" step="any" min="0" />
+              <label class="field" for="roiGmv">GMV 含税成交额 (元)</label>
+              <input id="roiGmv" type="number" value="100000" step="any" min="0" />
             </div>
             <div>
-              <label class="field" for="roiCost">进货成本 (元)</label>
-              <input id="roiCost" type="number" value="35" step="any" min="0" />
+              <label class="field" for="roiRefund">前台退款率 (%)</label>
+              <input id="roiRefund" type="number" value="20" step="any" min="0" max="100" />
             </div>
             <div>
-              <label class="field" for="roiFee">平台佣金 (元)</label>
-              <input id="roiFee" type="number" value="15" step="any" min="0" />
+              <label class="field" for="roiVat">商品增值税率 (%)</label>
+              <input id="roiVat" type="number" value="13" step="any" min="0" max="100" />
             </div>
             <div>
-              <label class="field" for="roiRefund">退款摊销 (元)</label>
-              <input id="roiRefund" type="number" value="12" step="any" min="0" />
+              <label class="field" for="roiAdTax">广告进项税率 (%)</label>
+              <input id="roiAdTax" type="number" value="6" step="any" min="0" max="100" />
             </div>
             <div>
-              <label class="field" for="roiShip">物流运费 (元)</label>
-              <input id="roiShip" type="number" value="5" step="any" min="0" />
+              <label class="field" for="roiGross">毛利率 (占无税收入 %)</label>
+              <input id="roiGross" type="number" value="60" step="any" min="0" max="100" />
             </div>
             <div>
-              <label class="field" for="roiTarget">目标 ROI</label>
-              <input id="roiTarget" type="number" value="10" step="any" min="0" />
+              <label class="field" for="roiFixed">固定费率 (占无税收入 %)</label>
+              <input id="roiFixed" type="number" value="12" step="any" min="0" max="100" />
+            </div>
+            <div>
+              <label class="field" for="roiOther">其他费率 (占无税收入 %)</label>
+              <input id="roiOther" type="number" value="5" step="any" min="0" max="100" />
+            </div>
+            <div>
+              <label class="field" for="roiCps">CPS 费率 (占无税收入 %)</label>
+              <input id="roiCps" type="number" value="3" step="any" min="0" max="100" />
+            </div>
+            <div>
+              <label class="field" for="roiOpLabor">运营人工费率 (占无税收入 %)</label>
+              <input id="roiOpLabor" type="number" value="4" step="any" min="0" max="100" />
+            </div>
+            <div>
+              <label class="field" for="roiOutLabor">外包人工费率 (占无税收入 %)</label>
+              <input id="roiOutLabor" type="number" value="2" step="any" min="0" max="100" />
+            </div>
+            <div>
+              <label class="field" for="roiTargetProfit">目标财务利润率 (%)</label>
+              <input id="roiTargetProfit" type="number" value="10" step="any" min="0" max="100" />
+            </div>
+            <div>
+              <label class="field" for="roiCurrent">当前账号 ROI (GMV/账面总花费)</label>
+              <input id="roiCurrent" type="number" value="4.5" step="any" min="0" />
             </div>
           </div>
           <div id="roiResult" class="roi-result"></div>
@@ -595,6 +644,20 @@
             <button class="btn-primary" type="button" id="addNavBtn">添加导航</button>
           </div>
         </div>
+      </section>
+
+      <!-- 7. 电商运营工作台（ops-hub 反向代理全屏 Tab） -->
+      <section class="panel hidden" id="tab-opshub" hidden>
+        <div class="card" style="padding:14px 16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0;">电商运营工作台</h2>
+              <p class="desc" style="margin:4px 0 0;">色码 / 库存 / 主播 / 千川 / 加 Logo — 完整功能在下方内嵌，或新窗口全屏打开。</p>
+            </div>
+            <a class="btn-primary" href="/ops-hub/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;white-space:nowrap;">新窗口全屏打开 ↗</a>
+          </div>
+        </div>
+        <iframe src="/ops-hub/" title="电商运营工作台" style="width:100%;height:calc(100vh - 70px);border:none;border-radius:12px;background:#fff;display:block;"></iframe>
       </section>
     </main>
   </div>
